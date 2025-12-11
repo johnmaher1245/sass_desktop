@@ -41,4 +41,24 @@ contextBridge.exposeInMainWorld('electronAPI', {
   removeHotkeyListener: () => {
     ipcRenderer.removeAllListeners('hotkey-pressed');
   },
+
+  // Navigation events (for target="_blank" internal links)
+  onNavigate: (callback) => {
+    ipcRenderer.on('navigate', (_, path) => callback(path));
+  },
+
+  // Remove navigate listener
+  removeNavigateListener: () => {
+    ipcRenderer.removeAllListeners('navigate');
+  },
+
+  // Soft refresh (navigate away and back without killing WebRTC)
+  onSoftRefresh: (callback) => {
+    ipcRenderer.on('soft-refresh', () => callback());
+  },
+
+  // Remove soft refresh listener
+  removeSoftRefreshListener: () => {
+    ipcRenderer.removeAllListeners('soft-refresh');
+  },
 });

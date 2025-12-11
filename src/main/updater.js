@@ -1,79 +1,95 @@
-const { autoUpdater } = require('electron-updater');
-const { dialog, BrowserWindow } = require('electron');
+const { dialog, BrowserWindow, shell, app } = require('electron');
+const https = require('https');
 
-// Configure logging
-autoUpdater.logger = require('electron').app;
-autoUpdater.autoDownload = false; // Don't auto-download, prompt user first
+// Update check URL - points to latest-mac.yml on S3
+const UPDATE_URL = 'https://intuidesk-downloads.s3.us-east-2.amazonaws.com/updates/latest-mac.yml';
+const UPDATES_BASE = 'https://intuidesk-downloads.s3.us-east-2.amazonaws.com/updates/';
+
+// Construct ZIP download URL for a specific version (from updates folder)
+function getDownloadUrl(version) {
+  return `${UPDATES_BASE}IntuiDesk-${version}-arm64-mac.zip`;
+}
 
 function setupAutoUpdater() {
   // Check for updates on startup (after a short delay to let app load)
   setTimeout(() => {
     console.log('[Updater] Checking for updates...');
-    autoUpdater.checkForUpdates().catch(err => {
-      console.log('[Updater] Update check failed:', err.message);
-    });
+    checkForUpdates();
   }, 5000);
+}
 
-  // Update available - prompt user
-  autoUpdater.on('update-available', (info) => {
-    console.log('[Updater] Update available:', info.version);
+function checkForUpdates(silent = true) {
+  const currentVersion = app.getVersion();
+  console.log('[Updater] Current version:', currentVersion);
 
-    const mainWindow = BrowserWindow.getFocusedWindow();
-    dialog.showMessageBox(mainWindow, {
-      type: 'info',
-      title: 'Update Available',
-      message: `A new version (${info.version}) is available.`,
-      detail: 'Would you like to download and install it now?',
-      buttons: ['Update Now', 'Later'],
-      defaultId: 0,
-    }).then(({ response }) => {
-      if (response === 0) {
-        console.log('[Updater] User chose to update, downloading...');
-        autoUpdater.downloadUpdate();
+  https.get(UPDATE_URL, (res) => {
+    let data = '';
+    res.on('data', chunk => data += chunk);
+    res.on('end', () => {
+      try {
+        // Parse YAML manually (simple format)
+        const versionMatch = data.match(/^version:\s*(.+)$/m);
+        if (!versionMatch) {
+          console.log('[Updater] Could not parse version from yml');
+          return;
+        }
+
+        const latestVersion = versionMatch[1].trim();
+        console.log('[Updater] Latest version:', latestVersion);
+
+        if (isNewerVersion(latestVersion, currentVersion)) {
+          console.log('[Updater] Update available!');
+          showUpdateDialog(latestVersion);
+        } else {
+          console.log('[Updater] App is up to date');
+          if (!silent) {
+            const mainWindow = BrowserWindow.getFocusedWindow();
+            dialog.showMessageBox(mainWindow, {
+              type: 'info',
+              title: 'No Updates',
+              message: 'You\'re running the latest version.',
+              buttons: ['OK'],
+            });
+          }
+        }
+      } catch (err) {
+        console.error('[Updater] Error parsing update info:', err);
       }
     });
-  });
-
-  // No update available
-  autoUpdater.on('update-not-available', () => {
-    console.log('[Updater] App is up to date');
-  });
-
-  // Download progress
-  autoUpdater.on('download-progress', (progress) => {
-    console.log(`[Updater] Download progress: ${Math.round(progress.percent)}%`);
-  });
-
-  // Update downloaded - prompt to restart
-  autoUpdater.on('update-downloaded', (info) => {
-    console.log('[Updater] Update downloaded:', info.version);
-
-    const mainWindow = BrowserWindow.getFocusedWindow();
-    dialog.showMessageBox(mainWindow, {
-      type: 'info',
-      title: 'Update Ready',
-      message: 'Update has been downloaded.',
-      detail: 'The app will restart to install the update.',
-      buttons: ['Restart Now', 'Later'],
-      defaultId: 0,
-    }).then(({ response }) => {
-      if (response === 0) {
-        console.log('[Updater] Restarting to install update...');
-        autoUpdater.quitAndInstall();
-      }
-    });
-  });
-
-  // Error handling
-  autoUpdater.on('error', (err) => {
-    console.error('[Updater] Error:', err.message);
+  }).on('error', (err) => {
+    console.log('[Updater] Update check failed:', err.message);
   });
 }
 
-// Manual check (can be triggered from menu or IPC)
-function checkForUpdates() {
-  autoUpdater.checkForUpdates().catch(err => {
-    console.log('[Updater] Manual update check failed:', err.message);
+function isNewerVersion(latest, current) {
+  const latestParts = latest.split('.').map(Number);
+  const currentParts = current.split('.').map(Number);
+
+  for (let i = 0; i < Math.max(latestParts.length, currentParts.length); i++) {
+    const l = latestParts[i] || 0;
+    const c = currentParts[i] || 0;
+    if (l > c) return true;
+    if (l < c) return false;
+  }
+  return false;
+}
+
+function showUpdateDialog(newVersion) {
+  const mainWindow = BrowserWindow.getFocusedWindow();
+  const downloadUrl = getDownloadUrl(newVersion);
+
+  dialog.showMessageBox(mainWindow, {
+    type: 'info',
+    title: 'Update Available',
+    message: `A new version (${newVersion}) is available.`,
+    detail: 'Click "Download" to get the latest version.',
+    buttons: ['Download', 'Later'],
+    defaultId: 0,
+  }).then(({ response }) => {
+    if (response === 0) {
+      console.log('[Updater] Opening download URL:', downloadUrl);
+      shell.openExternal(downloadUrl);
+    }
   });
 }
 

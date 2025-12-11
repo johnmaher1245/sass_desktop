@@ -38,7 +38,7 @@ function createTray(mainWindow, app) {
   }
 
   tray = new Tray(icon);
-  tray.setToolTip('Call Center - Available');
+  tray.setToolTip('IntuiDesk - Available');
 
   updateContextMenu('available');
 
@@ -84,7 +84,7 @@ function updateContextMenu(status) {
 
   const contextMenu = Menu.buildFromTemplate([
     {
-      label: 'Open Call Center',
+      label: 'Open IntuiDesk',
       click: () => {
         if (mainWindowRef) {
           mainWindowRef.show();
@@ -138,7 +138,7 @@ function setTrayStatus(status) {
   }
 
   tray.setImage(icon);
-  tray.setToolTip(`Call Center - ${STATUS_TEXT[status] || 'Unknown'}`);
+  tray.setToolTip(`IntuiDesk - ${STATUS_TEXT[status] || 'Unknown'}`);
   updateContextMenu(status);
   console.log('[Tray] Status updated to:', status);
 }

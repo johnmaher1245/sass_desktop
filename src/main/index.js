@@ -16,10 +16,12 @@ app.commandLine.appendSwitch('disable-webrtc-hw-decoding');
 app.commandLine.appendSwitch('disable-webrtc-hw-encoding');
 app.commandLine.appendSwitch('disable-features', 'HardwareMediaKeyHandling,MediaSessionService');
 
-// Enable verbose logging to debug crashes (remove these once stable)
-app.commandLine.appendSwitch('enable-logging');
-app.commandLine.appendSwitch('v', '1');
-app.commandLine.appendSwitch('log-level', '0');
+// Debug logging (only in development)
+if (!app.isPackaged) {
+  app.commandLine.appendSwitch('enable-logging');
+  app.commandLine.appendSwitch('v', '1');
+  app.commandLine.appendSwitch('log-level', '0');
+}
 
 // Prevent multiple instances
 const gotTheLock = app.requestSingleInstanceLock();
@@ -39,7 +41,7 @@ function createWindow() {
     height: 900,
     minWidth: 1024,
     minHeight: 700,
-    title: 'Call Center',
+    title: 'IntuiDesk',
     webPreferences: {
       preload: path.join(__dirname, '../preload/index.js'),
       contextIsolation: true,
@@ -63,6 +65,57 @@ function createWindow() {
     // Hybrid approach: load from hosted URL so React updates don't require desktop rebuild
     mainWindow.loadURL(PRODUCTION_URL);
   }
+
+  // Handle target="_blank" links - navigate internally via React Router for internal URLs
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    console.log('[WindowOpen] Intercepted URL:', url);
+
+    try {
+      const internalDomains = ['app.intuidesk.com', 'localhost'];
+      const urlObj = new URL(url);
+
+      console.log('[WindowOpen] Hostname:', urlObj.hostname);
+
+      if (internalDomains.some(domain => urlObj.hostname.includes(domain))) {
+        // Internal URL - send to renderer to navigate via React Router
+        const path = urlObj.pathname + urlObj.search + urlObj.hash;
+        console.log('[WindowOpen] Internal navigation to:', path);
+        mainWindow.webContents.send('navigate', path);
+      } else {
+        // External URL - open in default browser
+        console.log('[WindowOpen] Opening external URL in browser');
+        require('electron').shell.openExternal(url);
+      }
+    } catch (err) {
+      console.error('[WindowOpen] Error handling URL:', err);
+      // If URL parsing fails, try opening externally
+      require('electron').shell.openExternal(url);
+    }
+
+    return { action: 'deny' };
+  });
+
+  // Handle keyboard shortcuts - soft refresh instead of hard refresh
+  mainWindow.webContents.on('before-input-event', (event, input) => {
+    // Cmd+R / Ctrl+R - soft refresh (navigate away and back)
+    if ((input.meta || input.control) && !input.shift && input.key.toLowerCase() === 'r') {
+      event.preventDefault();
+      mainWindow.webContents.send('soft-refresh');
+    }
+    // Block Cmd+N / Ctrl+N (new window)
+    if ((input.meta || input.control) && input.key.toLowerCase() === 'n') {
+      event.preventDefault();
+    }
+    // F5 - soft refresh
+    if (input.key === 'F5') {
+      event.preventDefault();
+      mainWindow.webContents.send('soft-refresh');
+    }
+    // Block Cmd+Shift+R / Ctrl+Shift+R (hard refresh) - just block, no soft refresh
+    if ((input.meta || input.control) && input.shift && input.key.toLowerCase() === 'r') {
+      event.preventDefault();
+    }
+  });
 
   // Prevent close during active call
   mainWindow.on('close', (e) => {

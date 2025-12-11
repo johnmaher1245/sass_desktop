@@ -1,5 +1,5 @@
-appId: com.sass.callcenter
-productName: Call Center
+appId: com.intuidesk.callcenter
+productName: IntuiDesk
 copyright: Copyright © 2024
 
 directories:
@@ -8,7 +8,7 @@ directories:
 
 files:
   - src/**/*
-  - app-build/**/*
+  - resources/**/*
 
 mac:
   category: public.app-category.business
@@ -16,6 +16,7 @@ mac:
     - dmg
     - zip
   icon: resources/icon.icns
+  identity: "-"  # Ad-hoc sign (valid signature without Apple Developer ID)
 
 win:
   target:
@@ -31,4 +32,4 @@ nsis:
 # Host update files at this URL (see README for file structure)
 publish:
   provider: generic
-  url: https://downloads.intuidesk.com/updates/
+  url: https://intuidesk-downloads.s3.us-east-2.amazonaws.com/updates/
