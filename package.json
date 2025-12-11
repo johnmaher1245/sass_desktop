@@ -1,0 +1,30 @@
+{
+  "name": "sass-call-center",
+  "version": "1.0.0",
+  "description": "Desktop Call Center Application",
+  "main": "src/main/index.js",
+  "scripts": {
+    "start": "electron .",
+    "dev": "wait-on http://localhost:3002 && electron .",
+    "dev:debug": "wait-on http://localhost:3002 && ELECTRON_ENABLE_LOGGING=1 electron . --enable-logging --v=1 2>&1",
+    "dev:standalone": "concurrently \"npm run dev:react\" \"npm run dev:electron\"",
+    "dev:react": "cd ../app && PORT=3013 npx react-scripts start",
+    "dev:electron": "wait-on http://localhost:3013 && electron .",
+    "build": "npm run build:react && electron-builder",
+    "build:react": "cd ../app && npm run build && node scripts/copy-build.js",
+    "build:mac": "npm run build:react && electron-builder --mac",
+    "build:win": "npm run build:react && electron-builder --win"
+  },
+  "dependencies": {
+    "electron-store": "^8.1.0",
+    "electron-updater": "^6.1.7"
+  },
+  "devDependencies": {
+    "canvas": "^3.2.0",
+    "concurrently": "^8.2.2",
+    "electron": "^27.3.0",
+    "electron-builder": "^24.9.1",
+    "fs-extra": "^11.2.0",
+    "wait-on": "^7.2.0"
+  }
+}

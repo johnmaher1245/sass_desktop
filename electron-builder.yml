@@ -1,0 +1,34 @@
+appId: com.sass.callcenter
+productName: Call Center
+copyright: Copyright © 2024
+
+directories:
+  output: dist
+  buildResources: resources
+
+files:
+  - src/**/*
+  - app-build/**/*
+
+mac:
+  category: public.app-category.business
+  target:
+    - dmg
+    - zip
+  icon: resources/icon.icns
+
+win:
+  target:
+    - nsis
+    - portable
+  icon: resources/icon.ico
+
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+
+# Auto-update configuration
+# Host update files at this URL (see README for file structure)
+publish:
+  provider: generic
+  url: https://downloads.intuidesk.com/updates/
